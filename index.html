@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador de Plazas · ULS Bajío · Promoción Jul 2026–2027</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #090c12;
+    --surface: #0f1420;
+    --surface2: #161c2e;
+    --border: #1e2840;
+    --accent: #00d4ff;
+    --accent2: #ff6b35;
+    --gold: #f0c040;
+    --green: #22c55e;
+    --red: #ef4444;
+    --text: #e2e8f0;
+    --text-muted: #64748b;
+    --text-dim: #94a3b8;
+    --font-display: 'Syne', sans-serif;
+    --font-mono: 'Space Mono', monospace;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-display);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .page { position: relative; z-index: 1; }
+
+  /* ── HEADER ── */
+  header {
+    padding: 20px 32px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(9,12,18,0.9);
+    backdrop-filter: blur(12px);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .logo-block { display: flex; flex-direction: column; gap: 2px; }
+  .logo-title {
+    font-size: 1.1rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+  .logo-sub {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    letter-spacing: 0.12em;
+  }
+
+  .header-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--text-muted);
+  }
+  .live-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    animation: pulse-dot 1.5s infinite;
+  }
+  @keyframes pulse-dot {
+    0%,100% { opacity:1; transform:scale(1); }
+    50% { opacity:0.5; transform:scale(0.7); }
+  }
+
+  /* ── TURN BAR ── */
+  .turn-bar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 18px 32px;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+
+  .turn-label {
+    font-size: 0.65rem;
+    font-family: var(--font-mono);
+    color: var(--text-muted);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+
+  .turn-card {
+    background: var(--surface2);
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    padding: 10px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 120px;
+    box-shadow: 0 0 20px rgba(0,212,255,0.12);
+  }
+
+  .turn-number {
+    font-size: 1.8rem;
+    font-weight: 800;
+    color: var(--accent);
+    line-height: 1;
+    font-family: var(--font-mono);
+  }
+
+  .turn-matricula {
+    font-size: 0.9rem;
+    color: var(--text-dim);
+    font-family: var(--font-mono);
+    margin-top: 2px;
+  }
+
+  .turn-progress {
+    flex: 1;
+    min-width: 200px;
+  }
+  .progress-text {
+    font-size: 0.7rem;
+    font-family: var(--font-mono);
+    color: var(--text-muted);
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .progress-bar {
+    height: 6px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 3px;
+    transition: width 0.5s ease;
+  }
+
+  .btn-reset {
+    margin-left: auto;
+    background: transparent;
+    border: 1px solid var(--red);
+    color: var(--red);
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    cursor: pointer;
+    letter-spacing: 0.08em;
+    transition: all 0.2s;
+  }
+  .btn-reset:hover { background: var(--red); color: #fff; }
+
+  /* ── MAIN LAYOUT ── */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 360px;
+    gap: 0;
+    min-height: calc(100vh - 130px);
+  }
+
+  /* ── SEDES PANEL ── */
+  .sedes-panel {
+    padding: 28px 32px;
+    border-right: 1px solid var(--border);
+  }
+
+  .section-title {
+    font-size: 0.65rem;
+    font-family: var(--font-mono);
+    color: var(--text-muted);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .filter-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .filter-btn {
+    padding: 5px 12px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.7rem;
+    font-family: var(--font-mono);
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.06em;
+  }
+  .filter-btn.active, .filter-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .sedes-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 12px;
+  }
+
+  .sede-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .sede-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 3px; height: 100%;
+    background: var(--accent);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .sede-card:hover:not(.full):not(.disabled) {
+    border-color: var(--accent);
+    background: var(--surface2);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 24px rgba(0,212,255,0.1);
+  }
+  .sede-card:hover:not(.full):not(.disabled)::before { opacity: 1; }
+
+  .sede-card.selected {
+    border-color: var(--accent);
+    background: rgba(0,212,255,0.06);
+    box-shadow: 0 0 24px rgba(0,212,255,0.15);
+  }
+  .sede-card.selected::before { opacity: 1; }
+
+  .sede-card.full {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .sede-card.disabled { cursor: not-allowed; opacity: 0.6; }
+
+  .sede-name {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 8px;
+    line-height: 1.3;
+  }
+
+  .sede-meta {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .tag {
+    font-size: 0.6rem;
+    font-family: var(--font-mono);
+    padding: 2px 7px;
+    border-radius: 3px;
+    letter-spacing: 0.08em;
+    font-weight: 700;
+  }
+  .tag-ssa { background: rgba(34,197,94,0.15); color: #4ade80; border: 1px solid rgba(34,197,94,0.3); }
+  .tag-imss { background: rgba(0,212,255,0.15); color: var(--accent); border: 1px solid rgba(0,212,255,0.3); }
+  .tag-issste { background: rgba(240,192,64,0.15); color: var(--gold); border: 1px solid rgba(240,192,64,0.3); }
+  .tag-otras { background: rgba(255,107,53,0.15); color: var(--accent2); border: 1px solid rgba(255,107,53,0.3); }
+  .tag-beca { background: rgba(34,197,94,0.1); color: #4ade80; border: 1px solid rgba(34,197,94,0.2); }
+  .tag-sinbeca { background: rgba(239,68,68,0.1); color: #f87171; border: 1px solid rgba(239,68,68,0.2); }
+
+  .sede-cupos {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .cupos-bar {
+    flex: 1;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-right: 10px;
+  }
+  .cupos-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.4s ease;
+  }
+  .cupos-text {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+  .cupos-text.available { color: var(--green); }
+  .cupos-text.low { color: var(--gold); }
+  .cupos-text.full-text { color: var(--red); }
+
+  .full-badge {
+    position: absolute;
+    top: 12px; right: 12px;
+    background: var(--red);
+    color: #fff;
+    font-size: 0.55rem;
+    font-family: var(--font-mono);
+    padding: 2px 6px;
+    border-radius: 3px;
+    letter-spacing: 0.1em;
+    font-weight: 700;
+  }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    padding: 28px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  /* Selection box */
+  .selection-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+
+  .selection-empty {
+    text-align: center;
+    padding: 20px 0;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    font-family: var(--font-mono);
+  }
+  .selection-empty .icon { font-size: 2rem; margin-bottom: 8px; }
+
+  .selected-info { display: flex; flex-direction: column; gap: 12px; }
+  .selected-sede-name {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1.3;
+  }
+
+  .btn-confirm {
+    width: 100%;
+    padding: 14px;
+    background: linear-gradient(135deg, var(--accent), #0099cc);
+    border: none;
+    border-radius: 8px;
+    color: #000;
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+  .btn-confirm:hover { opacity: 0.85; transform: translateY(-1px); }
+  .btn-confirm:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  /* Results list */
+  .results-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    flex: 1;
+    overflow-y: auto;
+    max-height: 500px;
+  }
+
+  .result-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    animation: slide-in 0.3s ease;
+  }
+  .result-item:last-child { border-bottom: none; }
+
+  @keyframes slide-in {
+    from { opacity: 0; transform: translateX(-10px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  .result-rank {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    color: var(--text-muted);
+    min-width: 20px;
+    padding-top: 2px;
+  }
+  .result-detail { flex: 1; }
+  .result-matricula {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .result-sede {
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    margin-top: 2px;
+    line-height: 1.3;
+  }
+  .result-empty {
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-family: var(--font-mono);
+    padding: 20px 0;
+  }
+
+  /* ── TOAST ── */
+  .toast {
+    position: fixed;
+    bottom: 32px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--surface2);
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    padding: 14px 24px;
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    color: var(--text);
+    z-index: 999;
+    transition: transform 0.3s ease;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    max-width: 400px;
+    text-align: center;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .toast.error { border-color: var(--red); color: var(--red); }
+  .toast.success { border-color: var(--green); color: var(--green); }
+
+  /* ── FINISHED STATE ── */
+  .finished-banner {
+    background: linear-gradient(135deg, rgba(0,212,255,0.1), rgba(255,107,53,0.1));
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    padding: 18px;
+    text-align: center;
+    display: none;
+  }
+  .finished-banner.show { display: block; }
+  .finished-banner h3 {
+    font-size: 1rem;
+    font-weight: 800;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+  .finished-banner p {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+  }
+
+  /* ── LOADING OVERLAY ── */
+  .loading-overlay {
+    position: fixed;
+    inset: 0;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+    gap: 24px;
+  }
+  .loading-overlay.hide { display: none; }
+  .loader-ring {
+    width: 60px; height: 60px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loader-text {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    letter-spacing: 0.15em;
+  }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 900px) {
+    .main-grid { grid-template-columns: 1fr; }
+    .sidebar { border-top: 1px solid var(--border); }
+    .sedes-panel { border-right: none; }
+  }
+  @media (max-width: 600px) {
+    header { padding: 14px 16px; }
+    .turn-bar { padding: 14px 16px; }
+    .sedes-panel { padding: 20px 16px; }
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+  .not-your-turn-msg {
+    background: rgba(255,107,53,0.08);
+    border: 1px solid rgba(255,107,53,0.3);
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 0.75rem;
+    font-family: var(--font-mono);
+    color: var(--accent2);
+    line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="loader-ring"></div>
+  <div class="loader-text">CONECTANDO A FIRESTORE...</div>
+</div>
+
+<div class="page">
+  <header>
+    <div class="logo-block">
+      <div class="logo-title">Simulador de Plazas</div>
+      <div class="logo-sub">ULS BAJÍO · PROMOCIÓN JUL 2026–2027</div>
+    </div>
+    <div class="header-status">
+      <div class="live-dot"></div>
+      <span>EN VIVO</span>
+    </div>
+  </header>
+
+  <div class="turn-bar">
+    <div>
+      <div class="turn-label">Turno actual</div>
+      <div class="turn-card" id="turnCard">
+        <div class="turn-number" id="turnNumber">–</div>
+        <div class="turn-matricula" id="turnMatricula">–</div>
+      </div>
+    </div>
+
+    <div class="turn-progress">
+      <div class="progress-text">
+        <span>Progreso de selección</span>
+        <span id="progressText">0 / 67</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="progressFill" style="width:0%"></div>
+      </div>
+    </div>
+
+    <button class="btn-reset" onclick="resetSimulator()">⟳ REINICIAR</button>
+  </div>
+
+  <div class="main-grid">
+    <!-- SEDES -->
+    <div class="sedes-panel">
+      <div class="section-title">Sedes disponibles</div>
+
+      <div class="filter-row">
+        <button class="filter-btn active" onclick="setFilter('all',this)">Todas</button>
+        <button class="filter-btn" onclick="setFilter('SSA',this)">SSA</button>
+        <button class="filter-btn" onclick="setFilter('IMSS',this)">IMSS</button>
+        <button class="filter-btn" onclick="setFilter('ISSSTE',this)">ISSSTE</button>
+        <button class="filter-btn" onclick="setFilter('OTRAS',this)">Otras</button>
+        <button class="filter-btn" onclick="setFilter('beca',this)">Con beca</button>
+        <button class="filter-btn" onclick="setFilter('sin beca',this)">Sin beca</button>
+      </div>
+
+      <div class="sedes-grid" id="sedesGrid"></div>
+    </div>
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <div>
+        <div class="section-title">Mi selección</div>
+        <div class="selection-box" id="selectionBox">
+          <div class="selection-empty" id="selectionEmpty">
+            <div class="icon">🏥</div>
+            <div>Selecciona una sede</div>
+          </div>
+          <div class="selected-info" id="selectedInfo" style="display:none">
+            <div class="selected-sede-name" id="selectedSedeName"></div>
+            <div class="sede-meta" id="selectedSedeMeta"></div>
+            <button class="btn-confirm" id="btnConfirm" onclick="confirmSelection()">
+              CONFIRMAR ELECCIÓN
+            </button>
+          </div>
+          <div class="not-your-turn-msg" id="notYourTurn" style="display:none">
+            Espera tu turno para seleccionar.
+          </div>
+        </div>
+      </div>
+
+      <div class="finished-banner" id="finishedBanner">
+        <h3>🎓 Proceso completado</h3>
+        <p>Todos los estudiantes han elegido plaza.</p>
+      </div>
+
+      <div>
+        <div class="section-title">Resultados</div>
+        <div class="results-box" id="resultsList">
+          <div class="result-empty">Sin selecciones aún.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- Firebase SDK -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getFirestore, doc, setDoc, getDoc, onSnapshot, updateDoc, runTransaction, collection, getDocs
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// ── CONFIG ──
+const firebaseConfig = {
+  apiKey: "AIzaSyCmBpbgooaxmPpa8vf2Q5lfuStEuqSN8ZM",
+  authDomain: "simulador-eleccion-de-plazas.firebaseapp.com",
+  projectId: "simulador-eleccion-de-plazas",
+  storageBucket: "simulador-eleccion-de-plazas.firebasestorage.app",
+  messagingSenderId: "664539982957",
+  appId: "1:664539982957:web:e82dafe24fd1376c1ee364"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+// ── STATIC DATA ──
+const ESTUDIANTES = [
+  {lugar:1,matricula:"78349"},{lugar:2,matricula:"78326"},{lugar:3,matricula:"78323"},
+  {lugar:4,matricula:"78365"},{lugar:5,matricula:"78329"},{lugar:6,matricula:"78378"},
+  {lugar:7,matricula:"78376"},{lugar:8,matricula:"78309"},{lugar:9,matricula:"78370"},
+  {lugar:10,matricula:"78371"},{lugar:11,matricula:"78399"},{lugar:12,matricula:"78389"},
+  {lugar:13,matricula:"78397"},{lugar:14,matricula:"78354"},{lugar:15,matricula:"78387"},
+  {lugar:16,matricula:"78343"},{lugar:17,matricula:"78308"},{lugar:18,matricula:"78395"},
+  {lugar:19,matricula:"78383"},{lugar:20,matricula:"78552"},{lugar:21,matricula:"78385"},
+  {lugar:22,matricula:"78368"},{lugar:23,matricula:"78313"},{lugar:24,matricula:"78377"},
+  {lugar:25,matricula:"78352"},{lugar:26,matricula:"78333"},{lugar:27,matricula:"78338"},
+  {lugar:28,matricula:"78360"},{lugar:29,matricula:"78341"},{lugar:30,matricula:"78386"},
+  {lugar:31,matricula:"78406"},{lugar:32,matricula:"78357"},{lugar:33,matricula:"78363"},
+  {lugar:34,matricula:"78342"},{lugar:35,matricula:"78339"},{lugar:36,matricula:"78318"},
+  {lugar:37,matricula:"78316"},{lugar:38,matricula:"78394"},{lugar:39,matricula:"78321"},
+  {lugar:40,matricula:"78320"},{lugar:41,matricula:"78382"},{lugar:42,matricula:"78317"},
+  {lugar:43,matricula:"78359"},{lugar:44,matricula:"78361"},{lugar:45,matricula:"78407"},
+  {lugar:46,matricula:"78328"},{lugar:47,matricula:"78396"},{lugar:48,matricula:"78312"},
+  {lugar:49,matricula:"78334"},{lugar:50,matricula:"78350"},{lugar:51,matricula:"78364"},
+  {lugar:52,matricula:"78392"},{lugar:53,matricula:"78409"},{lugar:54,matricula:"78388"},
+  {lugar:55,matricula:"78337"},{lugar:56,matricula:"78379"},{lugar:57,matricula:"78307"},
+  {lugar:58,matricula:"78314"},{lugar:59,matricula:"78362"},{lugar:60,matricula:"78330"},
+  {lugar:61,matricula:"78340"},{lugar:62,matricula:"78356"},{lugar:63,matricula:"78384"},
+  {lugar:64,matricula:"78372"},{lugar:65,matricula:"78391"},{lugar:66,matricula:"78353"},
+  {lugar:67,matricula:"78358"}
+];
+
+const SEDES_INIT = [
+  {id:"hgSMA",   nombre:"Hospital General San Miguel Allende", cupos:3, institucion:"SSA",    beca:true},
+  {id:"hgCelaya",nombre:"Hospital General Celaya",             cupos:2, institucion:"SSA",    beca:true},
+  {id:"isssteCelaya",nombre:"Clínica Hospital ISSSTE Celaya",  cupos:2, institucion:"ISSSTE", beca:false},
+  {id:"hgDolores",nombre:"Hospital General Dolores Hidalgo",   cupos:1, institucion:"SSA",    beca:true},
+  {id:"hgGto",   nombre:"Hospital General Guanajuato",         cupos:1, institucion:"SSA",    beca:true},
+  {id:"isssteGto",nombre:"Clínica Hospital ISSSTE Guanajuato", cupos:2, institucion:"ISSSTE", beca:false},
+  {id:"hgIrapuato",nombre:"Hospital General Irapuato",         cupos:1, institucion:"SSA",    beca:true},
+  {id:"hgPenjamo",nombre:"Hospital General Pénjamo",           cupos:2, institucion:"SSA",    beca:true},
+  {id:"hgSalamanca",nombre:"Hospital General Salamanca",       cupos:1, institucion:"SSA",    beca:true},
+  {id:"hgSLP",   nombre:"Hospital General San Luis de la Paz", cupos:1, institucion:"SSA",    beca:true},
+  {id:"hgUriangato",nombre:"Hospital General Uriangato",       cupos:3, institucion:"SSA",    beca:true},
+  {id:"hgSalvatierra",nombre:"Hospital General Salvatierra",   cupos:3, institucion:"SSA",    beca:true},
+  {id:"hgSJI",   nombre:"Hospital General San José Iturbide",  cupos:2, institucion:"SSA",    beca:true},
+  {id:"hgSilao",nombre:"Hospital General Silao",               cupos:2, institucion:"SSA",    beca:true},
+  {id:"hgValleS",nombre:"Hospital General Valle de Santiago",  cupos:1, institucion:"SSA",    beca:true},
+  {id:"hgAcambaro",nombre:"Hospital General Acámbaro",         cupos:2, institucion:"SSA",    beca:true},
+  {id:"hgLeonEsc",nombre:"Hospital General León ESCOLAR",      cupos:2, institucion:"SSA",    beca:false},
+  {id:"hgLeon",  nombre:"Hospital General León",               cupos:4, institucion:"SSA",    beca:true},
+  {id:"hgzmf21", nombre:"HGZMF 21 León",                       cupos:10,institucion:"IMSS",   beca:true},
+  {id:"hgr58",   nombre:"Hospital General Regional 58",        cupos:8, institucion:"IMSS",   beca:true},
+  {id:"aranda",  nombre:"Hospital Aranda de la Parra",         cupos:10,institucion:"OTRAS",  beca:true},
+  {id:"campestre",nombre:"Hospital Médica Campestre",          cupos:4, institucion:"OTRAS",  beca:false},
+];
+
+// ── STATE ──
+let state = { currentTurn: 1, sedes: {}, selections: [] };
+let selectedSedeId = null;
+let currentFilter = 'all';
+
+// ── FIRESTORE REFS ──
+const stateRef = doc(db, "simulador", "state");
+
+// ── INIT ──
+async function initFirestore() {
+  const snap = await getDoc(stateRef);
+  if (!snap.exists()) {
+    const sedesObj = {};
+    SEDES_INIT.forEach(s => { sedesObj[s.id] = { disponibles: s.cupos, total: s.cupos }; });
+    await setDoc(stateRef, { currentTurn: 1, sedes: sedesObj, selections: [] });
+  }
+  document.getElementById("loadingOverlay").classList.add("hide");
+  listenState();
+}
+
+// ── LISTEN ──
+function listenState() {
+  onSnapshot(stateRef, (snap) => {
+    if (!snap.exists()) return;
+    state = snap.data();
+    renderAll();
+  });
+}
+
+// ── RENDER ──
+function renderAll() {
+  renderTurnBar();
+  renderSedes();
+  renderResults();
+}
+
+function renderTurnBar() {
+  const { currentTurn, selections } = state;
+  const done = selections ? selections.length : 0;
+  const total = ESTUDIANTES.length;
+
+  if (done >= total) {
+    document.getElementById("turnNumber").textContent = "✓";
+    document.getElementById("turnMatricula").textContent = "Completado";
+    document.getElementById("finishedBanner").classList.add("show");
+  } else {
+    const est = ESTUDIANTES.find(e => e.lugar === currentTurn);
+    document.getElementById("turnNumber").textContent = currentTurn;
+    document.getElementById("turnMatricula").textContent = est ? `#${est.matricula}` : "–";
+    document.getElementById("finishedBanner").classList.remove("show");
+  }
+
+  document.getElementById("progressText").textContent = `${done} / ${total}`;
+  document.getElementById("progressFill").style.width = `${(done/total)*100}%`;
+}
+
+function renderSedes() {
+  const grid = document.getElementById("sedesGrid");
+  grid.innerHTML = "";
+
+  const sedesData = state.sedes || {};
+
+  SEDES_INIT.forEach(sede => {
+    const info = sedesData[sede.id] || { disponibles: sede.cupos, total: sede.cupos };
+    const disponibles = info.disponibles ?? sede.cupos;
+    const total = info.total ?? sede.cupos;
+    const isFull = disponibles <= 0;
+
+    // filter
+    if (currentFilter !== 'all') {
+      if (currentFilter === 'beca' && !sede.beca) return;
+      if (currentFilter === 'sin beca' && sede.beca) return;
+      if (['SSA','IMSS','ISSSTE','OTRAS'].includes(currentFilter) && sede.institucion !== currentFilter) return;
+    }
+
+    const card = document.createElement("div");
+    card.className = `sede-card ${isFull ? 'full' : ''} ${selectedSedeId === sede.id ? 'selected' : ''}`;
+    card.dataset.id = sede.id;
+
+    const pct = total > 0 ? (disponibles / total) * 100 : 0;
+    const fillColor = pct > 50 ? '#22c55e' : pct > 0 ? '#f0c040' : '#ef4444';
+    const cuposClass = isFull ? 'full-text' : disponibles === 1 ? 'low' : 'available';
+
+    const instTag = `tag-${sede.institucion.toLowerCase()}`;
+    const becaTag = sede.beca ? 'tag-beca' : 'tag-sinbeca';
+    const becaLabel = sede.beca ? 'BECA' : 'SIN BECA';
+
+    card.innerHTML = `
+      ${isFull ? '<div class="full-badge">LLENA</div>' : ''}
+      <div class="sede-name">${sede.nombre}</div>
+      <div class="sede-meta">
+        <span class="tag ${instTag}">${sede.institucion}</span>
+        <span class="tag ${becaTag}">${becaLabel}</span>
+      </div>
+      <div class="sede-cupos">
+        <div class="cupos-bar">
+          <div class="cupos-fill" style="width:${pct}%; background:${fillColor}"></div>
+        </div>
+        <span class="cupos-text ${cuposClass}">
+          ${isFull ? 'Sin cupos' : `${disponibles}/${total} cupos`}
+        </span>
+      </div>
+    `;
+
+    if (!isFull) {
+      card.addEventListener("click", () => selectSede(sede.id));
+    }
+
+    grid.appendChild(card);
+  });
+}
+
+function renderResults() {
+  const list = document.getElementById("resultsList");
+  const selections = state.selections || [];
+  if (selections.length === 0) {
+    list.innerHTML = '<div class="result-empty">Sin selecciones aún.</div>';
+    return;
+  }
+  list.innerHTML = [...selections].reverse().map(s => {
+    const est = ESTUDIANTES.find(e => e.lugar === s.lugar);
+    const sede = SEDES_INIT.find(sd => sd.id === s.sedeId);
+    return `
+      <div class="result-item">
+        <div class="result-rank">${s.lugar}</div>
+        <div class="result-detail">
+          <div class="result-matricula">${est ? est.matricula : s.lugar}</div>
+          <div class="result-sede">${sede ? sede.nombre : s.sedeId}</div>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+// ── INTERACTIONS ──
+function selectSede(id) {
+  const { currentTurn, selections, sedes } = state;
+  const done = selections ? selections.length : 0;
+  if (done >= ESTUDIANTES.length) return;
+
+  selectedSedeId = id;
+  renderSedes();
+
+  const sede = SEDES_INIT.find(s => s.id === id);
+  const info = (sedes || {})[id];
+  const disponibles = info ? info.disponibles : sede.cupos;
+
+  document.getElementById("selectionEmpty").style.display = "none";
+  document.getElementById("notYourTurn").style.display = "none";
+  document.getElementById("selectedInfo").style.display = "flex";
+  document.getElementById("selectedSedeName").textContent = sede.nombre;
+
+  const instTag = `tag-${sede.institucion.toLowerCase()}`;
+  const becaTag = sede.beca ? 'tag-beca' : 'tag-sinbeca';
+  document.getElementById("selectedSedeMeta").innerHTML = `
+    <span class="tag ${instTag}">${sede.institucion}</span>
+    <span class="tag ${becaTag}">${sede.beca ? 'BECA' : 'SIN BECA'}</span>
+    <span class="tag" style="background:rgba(100,116,139,0.15);color:#94a3b8;border:1px solid rgba(100,116,139,0.3)">${disponibles} cupos</span>
+  `;
+}
+
+async function confirmSelection() {
+  if (!selectedSedeId) return;
+  const { currentTurn, sedes, selections } = state;
+  const done = selections ? selections.length : 0;
+  if (done >= ESTUDIANTES.length) return;
+
+  const info = (sedes || {})[selectedSedeId];
+  if (!info || info.disponibles <= 0) {
+    showToast("Esta sede ya no tiene cupos disponibles.", "error");
+    return;
+  }
+
+  const btn = document.getElementById("btnConfirm");
+  btn.disabled = true;
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(stateRef);
+      const data = snap.data();
+      const sedeInfo = data.sedes[selectedSedeId];
+      if (!sedeInfo || sedeInfo.disponibles <= 0) throw new Error("Sin cupos");
+
+      const newSedes = { ...data.sedes };
+      newSedes[selectedSedeId] = {
+        ...sedeInfo,
+        disponibles: sedeInfo.disponibles - 1
+      };
+
+      const newSelections = [...(data.selections || []), {
+        lugar: data.currentTurn,
+        sedeId: selectedSedeId
+      }];
+
+      const nextTurn = data.currentTurn + 1;
+
+      await tx.update(stateRef, {
+        sedes: newSedes,
+        selections: newSelections,
+        currentTurn: nextTurn
+      });
+    });
+
+    const sede = SEDES_INIT.find(s => s.id === selectedSedeId);
+    showToast(`✓ Confirmado: ${sede.nombre}`, "success");
+    selectedSedeId = null;
+    document.getElementById("selectedInfo").style.display = "none";
+    document.getElementById("selectionEmpty").style.display = "flex";
+  } catch (err) {
+    showToast("Error al confirmar. Intenta de nuevo.", "error");
+    console.error(err);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+window.confirmSelection = confirmSelection;
+
+window.resetSimulator = async function() {
+  if (!confirm("¿Reiniciar la simulación? Se borrarán todas las selecciones.")) return;
+  const sedesObj = {};
+  SEDES_INIT.forEach(s => { sedesObj[s.id] = { disponibles: s.cupos, total: s.cupos }; });
+  await setDoc(stateRef, { currentTurn: 1, sedes: sedesObj, selections: [] });
+  selectedSedeId = null;
+  showToast("Simulación reiniciada.", "success");
+};
+
+window.setFilter = function(filter, btn) {
+  currentFilter = filter;
+  document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  renderSedes();
+};
+
+// ── TOAST ──
+function showToast(msg, type = "") {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.className = `toast show ${type}`;
+  setTimeout(() => { t.className = "toast"; }, 3000);
+}
+
+// ── BOOT ──
+initFirestore().catch(err => {
+  console.error(err);
+  document.getElementById("loadingOverlay").innerHTML =
+    `<div style="color:#ef4444;font-family:monospace;text-align:center;padding:32px">
+      Error al conectar con Firestore.<br><small>${err.message}</small>
+    </div>`;
+});
+</script>
+</body>
+</html>
